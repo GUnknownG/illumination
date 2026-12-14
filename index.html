@@ -3,45 +3,74 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Efficiency Method of Illumination and Calculation</title>
+    <title>Luminance &amp; Illuminance Calculator</title>
     
     <!-- Materialize CSS mula sa local folder -->
     <link rel="stylesheet" href="materialize-v1.0.0/materialize/css/materialize.min.css">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <!-- Fake Ad Popup Modal -->
-     <div id="fake-ad-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
-    <div style="position: relative; background: #fff; padding: 20px; border-radius: 12px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3);">
-        <!-- Close (X) Button -->
-        <span id="close-ad-btn" style="position: absolute; top: 10px; right: 15px; font-size: 24px; font-weight: bold; cursor: pointer; color: #888;">&times;</span>
-        
-        <!-- Picture (iphone.jpg) -->
-        <img src="iphone.jpg" alt="iPhone Prize" style="width: 100%; max-height: 350px; object-fit: contain; border-radius: 8px; margin-bottom: 10px;">
-        
-        <h3 style="margin: 10px 0; color: #333; font-size: 18px;">CONGRATULATIONS!</h3>
-        <p style="font-size: 13px; color: #666; margin-bottom: 15px;">You have won an Apple iPhone 15 Pro!<br>Click "OK" to claim your prize.</p>
-        
-        <button id="ok-ad-btn" style="background-color: #d4a373; color: white; border: none; padding: 10px 30px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer;">OK</button>
-    </div>
-</div>
-    <!-- ================= FIRST PAGE (LANDING PAGE) ================= -->
-    <div id="landing-page" class="page-container">
-        <div class="header-banner center-align">
-            <h4 class="header-title">EFFICIENCY METHOD OF ILLUMINATION AND CALCULATION</h4>
-        </div>
 
-        <div class="content-wrapper">
-            <div class="center-content">
-                <button id="start-btn" onclick="showComputation()" class="btn-large waves-effect waves-light custom-yellow-btn">
-                    START
-                </button>
-                <p class="sub-text">PRESS "START" TO START COMPUTATION</p>
-                <div class="bulb-container">
-                    <img src="bulb.webp" alt="Light Bulb" class="responsive-img bulb-img">
+<body>
+    <!-- ================= STUDENT LOGIN OVERLAY MODAL ================= -->
+    <div id="student-login-modal" class="custom-modal" style="z-index: 10000; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
+        <div class="center-content" style="max-width: 420px; width: 90%; padding: 32px 26px !important;">
+            <h2 class="section-header" style="width: 100%; text-align: center; margin-bottom: 18px; font-size: 1.15rem;">
+                STUDENT ACCESS LOGIN
+            </h2>
+
+            <form id="student-login-form" style="width: 100%; display: flex; flex-direction: column; gap: 14px;">
+                <div style="text-align: left;">
+                    <label for="login-student-id" class="bottom-label" style="display: block; margin-bottom: 6px;">
+                        STUDENT NUMBER
+                    </label>
+                    <div class="yellow-input-wrapper" style="width: 100%; box-sizing: border-box;">
+                        <input type="text" id="login-student-id" placeholder="e.g. 2023-00001-MN-0" required autocomplete="off" style="text-transform: uppercase;">
+                    </div>
                 </div>
-            </div>
+
+                <div style="text-align: left;">
+                    <label for="login-birthday" class="bottom-label" style="display: block; margin-bottom: 6px;">
+                        BIRTHDAY (MM/DD/YYYY)
+                    </label>
+                    <div class="yellow-input-wrapper" style="width: 100%; box-sizing: border-box;">
+                        <input type="text" id="login-birthday" placeholder="MM/DD/YYYY" maxlength="10" required autocomplete="off">
+                    </div>
+                </div>
+
+                <p id="login-error-msg" style="color: #B71C1C; font-weight: 800; font-size: 0.8rem; margin: 2px 0 0; display: none; text-align: center;"></p>
+
+                <button type="submit" id="login-submit-btn" class="custom-yellow-btn" style="width: 100%; font-size: 1.05rem; height: 46px; line-height: 46px; margin-top: 6px; cursor: pointer;">
+                    VERIFY & ENTER
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= TOP SESSION BAR (STUDENT ID + HISTORY + LOGOUT) ================= -->
+    <div id="student-session-bar" style="display: none; background: #1e1e1e; color: #fff; padding: 6px 16px; font-size: 0.82rem; font-weight: 700; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; gap: 10px; flex-wrap: wrap;">
+        <span>LOGGED IN: <strong id="active-student-display" style="color: #FFD54F;"></strong></span>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <button id="history-btn" type="button" onclick="openHistoryModal()" style="background: #F3B732; color: #111; border: 1.5px solid #000; border-radius: 6px; padding: 4px 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;">
+                HISTORY
+            </button>
+            <button id="logout-btn" type="button" style="background: #B71C1C; color: #fff; border: 1.5px solid #000; border-radius: 6px; padding: 4px 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;">
+                LOGOUT
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= FIRST PAGE (LANDING PAGE) ================= -->
+    <div id="landing-page" class="page-container landing-hero-page">
+        <div class="landing-hero-inner">
+            <h1 class="landing-hero-title">
+                LUMINANCE &amp;<br>
+                ILLUMINANCE<br>
+                CALCULATOR
+            </h1>
+            <button id="start-btn" type="button" onclick="showComputation()" class="btn waves-effect waves-light landing-start-btn">
+                START
+            </button>
         </div>
     </div>
 
@@ -62,9 +91,45 @@
             </div>
 
             <div class="row">
-                <!-- Kaliwang Column: AREA DIMENSION -->
+                <!-- Kaliwang Column: ROOM LOCATION + AREA DIMENSION -->
                 <div class="col s12 m6">
-                    <h6 class="section-header">AREA DIMENSION:</h6>
+                    <h6 class="section-header">ROOM / LOCATION:</h6>
+
+                    <div class="input-row">
+                        <label class="input-label" for="room-location-select">LOCATION TYPE</label>
+                        <div class="yellow-input-wrapper">
+                            <select id="room-location-select" class="browser-default">
+                                <option value="" disabled selected>Select location...</option>
+                                <option value="Kitchen" data-lux="300">Kitchen</option>
+                                <option value="Living Room" data-lux="150">Living Room</option>
+                                <option value="Bedroom" data-lux="150">Bedroom</option>
+                                <option value="Bathroom" data-lux="200">Bathroom</option>
+                                <option value="Comfort Room" data-lux="200">Comfort Room</option>
+                                <option value="Classroom" data-lux="300">Classroom</option>
+                                <option value="Office" data-lux="500">Office</option>
+                                <option value="Study Area" data-lux="500">Study Area</option>
+                                <option value="Library" data-lux="500">Library</option>
+                                <option value="Reading Room" data-lux="500">Reading Room</option>
+                                <option value="Hallway" data-lux="100">Hallway</option>
+                                <option value="Corridor" data-lux="100">Corridor</option>
+                                <option value="Gymnasium" data-lux="300">Gymnasium</option>
+                                <option value="Warehouse" data-lux="150">Warehouse</option>
+                                <option value="Storage" data-lux="150">Storage</option>
+                                <option value="Custom">Others (Specify...)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="input-row" id="custom-location-row" style="display: none;">
+                        <label class="input-label" for="custom-location-input">SPECIFY LOCATION</label>
+                        <div class="yellow-input-wrapper">
+                            <input type="text" id="custom-location-input" placeholder="e.g. Conference Room">
+                        </div>
+                    </div>
+
+                    <p id="recommended-lux-hint" class="lux-hint-text" style="display: none;"></p>
+
+                    <h6 class="section-header mt-30">AREA DIMENSION:</h6>
                     
                     <div class="input-row">
                         <label class="input-label">LENGTH (L)</label>
@@ -153,6 +218,13 @@
                     <h6 class="section-header mt-30">SELECTED LAMP:</h6>
 
                     <div class="input-row">
+                        <label class="input-label" for="lamp-name-input">LAMP NAME / TYPE</label>
+                        <div class="yellow-input-wrapper">
+                            <input type="text" id="lamp-name-input" class="text-input-field" placeholder="e.g. Firefly / Royu Recessed">
+                        </div>
+                    </div>
+
+                    <div class="input-row">
                         <label class="input-label">LUMINOUS FLUX PER LAMP (Φ)</label>
                         <div class="yellow-input-wrapper">
                             <input type="number" id="luminous-flux-input" step="any">
@@ -176,9 +248,11 @@
                     </div>
                 </div>
             </div>
+        </div>
 
-            <!-- BACK, RESET, at NEXT Buttons sa 2nd Page -->
-            <div class="row left-align mt-20 button-group-row space-between-buttons">
+        <!-- BACK, RESET, at NEXT Buttons sa Labas ng 2nd Page Box -->
+        <div class="outside-buttons-bar wide-outside-bar">
+            <div class="button-group-row space-between-buttons">
                 <button id="back-btn" onclick="showLanding()" class="btn-large waves-effect waves-light custom-yellow-btn action-btn-style">
                     BACK
                 </button>
@@ -210,7 +284,7 @@
                 </button>
             </div>
 
-            <!-- K Formula Row (Ginawa nang hm ang nasa denominator) -->
+            <!-- K Formula Row -->
             <div class="custom-formula-row">
                 <span class="formula-label-text">K =</span>
                 <div class="fraction-box">
@@ -242,7 +316,7 @@
                     <input type="text" id="interpolation-calc-output" readonly>
                 </div>
             </div>
-            <!-- Ilagay ito malapit sa interpolation section para makita ang values -->
+            <!-- Table Values Used -->
             <div id="interpolation-values-display">
                 <strong>📌 Table Values Used:</strong>
                 <div class="table-vals-row">
@@ -269,9 +343,11 @@
                     </div>
                 </div>
             </div>
+        </div>
 
-            <!-- BACK at NEXT Buttons sa 3rd Page -->
-            <div class="row space-between-buttons footer-buttons-row">
+        <!-- BACK at NEXT Buttons sa Labas ng 3rd Page Box -->
+        <div class="outside-buttons-bar narrow-outside-bar">
+            <div class="space-between-buttons footer-buttons-row">
                 <button onclick="showComputation()" class="btn-large waves-effect waves-light custom-yellow-btn action-btn-style">
                     BACK
                 </button>
@@ -291,6 +367,10 @@
 
         <div class="container computation-container third-page-design-container">
             
+            <div id="result-location-banner" class="location-result-badge" style="display: none;">
+                LOCATION: <span id="result-location-name"></span>
+            </div>
+
             <h6 class="section-header">DETERMINE THE NUMBER OF LUMINAIRES:</h6>
 
             <!-- N Formula Row -->
@@ -324,9 +404,11 @@
                     <span class="unit-tag">W/m&sup2;</span>
                 </div>
             </div>
+        </div>
 
-            <!-- BACK at COMPLETE Buttons sa 4th Page -->
-            <div class="row space-between-buttons footer-buttons-row mt-30">
+        <!-- BACK at COMPLETE Buttons sa Labas ng 4th Page Box -->
+        <div class="outside-buttons-bar narrow-outside-bar">
+            <div class="space-between-buttons footer-buttons-row">
                 <button onclick="showThirdPage()" class="btn-large waves-effect waves-light custom-yellow-btn action-btn-style">
                     BACK
                 </button>
@@ -334,6 +416,207 @@
                     COMPLETE
                 </button>
             </div>
+        </div>
+    </div>
+
+
+    <!-- ================= SUMMARY REPORT MODAL (PAG-CLICK NG COMPLETE) ================= -->
+    <div id="summary-modal" class="custom-modal" style="display: none;">
+        <div class="summary-sheet-box">
+            <div class="summary-top-title">EFFICIENCY METHOD OF ILLUMINATION AND CALCULATION</div>
+
+            <!-- Top Formulas -->
+            <div class="summary-top-formulas">
+                <div class="summary-inline-frac">
+                    <span><i>N</i> =</span>
+                    <span class="summary-frac">
+                        <span class="summary-num"><i>E</i> &times; <i>A</i></span>
+                        <span class="summary-den"><i>n</i> &times; &Phi; &times; &eta; &times; &mu;F</span>
+                    </span>
+                </div>
+                <span class="summary-semi">;</span>
+                <div class="summary-inline-frac">
+                    <span><i>K</i> =</span>
+                    <span class="summary-frac">
+                        <span class="summary-num"><i>L</i> &times; <i>W</i></span>
+                        <span class="summary-den"><i>H</i> (<i>L</i> + <i>W</i>)</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- WHERE Legend -->
+            <div class="summary-where-block">
+                <div class="summary-where-title">WHERE:</div>
+                <div class="summary-where-line"><b>E</b> = AVERAGE ILLUMINANCE (LUX)</div>
+                <div class="summary-where-line"><b>A</b> = AREA OF HORIZONTAL WORKING PLANE</div>
+                <div class="summary-where-line"><b>n</b> = NUMBER OF LAMPS IN EACH LUMINAIRE</div>
+                <div class="summary-where-line"><b>N</b> = NUMBER OF LUMINAIRE</div>
+                <div class="summary-where-line"><b>&Phi;</b> = LUMENS PER LAMP</div>
+                <div class="summary-where-line"><b>&mu;F</b> = UTILIZATION FACTOR</div>
+                <div class="summary-where-line"><b>&eta;</b> = LUMINAIRE EFFICIENCY</div>
+                <div class="summary-where-line"><b>K</b> = ROOM FACTOR</div>
+            </div>
+
+            <!-- AREA DIMENSION & REFLECTANCE (ρ) -->
+            <div class="summary-two-col">
+                <div>
+                    <div class="summary-subhead">AREA DIMENSION</div>
+                    <div class="summary-kv-line"><b>L</b> = <span id="sum-l">-</span></div>
+                    <div class="summary-kv-line"><b>W</b> = <span id="sum-w">-</span></div>
+                    <div class="summary-kv-line"><b>H</b> = <span id="sum-h">-</span></div>
+                    <div class="summary-kv-line"><b>h</b> = <span id="sum-work-h">-</span></div>
+                    <div class="summary-kv-line"><b>A</b> = <span id="sum-area">-</span></div>
+                </div>
+                <div>
+                    <div class="summary-subhead">REFLECTANCE (&rho;)</div>
+                    <div class="summary-kv-line"><b>&rho; CEILING</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span id="sum-rho-ceil">-</span></div>
+                    <div class="summary-kv-line"><b>&rho; WALL</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span id="sum-rho-wall">-</span></div>
+                    <div class="summary-kv-line"><b>&rho; WORK SURFACE</b> = <span id="sum-rho-work">-</span></div>
+                </div>
+            </div>
+
+            <!-- REQUIRED QUALITY OF LIGHT & SELECTED LAMP -->
+            <div class="summary-two-col" style="margin-top: 18px;">
+                <div>
+                    <div class="summary-subhead">REQUIRED QUALITY OF LIGHT</div>
+                    <div class="summary-location-red" id="sum-location">-</div>
+                    <div class="summary-kv-line">ILLUMINANCE, <b>E = <span id="sum-lux">-</span></b></div>
+                </div>
+                <div>
+                    <div class="summary-subhead">SELECTED LAMP</div>
+                    <div class="summary-lamp-bold" id="sum-lamp-name">-</div>
+                    <div class="summary-kv-line">LUMINOUS FLUX PER LAMP, <b>&Phi; = <span id="sum-flux">-</span></b></div>
+                </div>
+            </div>
+
+            <!-- CALCULATION: K -->
+            <div style="margin-top: 20px;">
+                <div class="summary-subhead">CALCULATION:</div>
+                <div class="summary-calc-equation">
+                    <span><i>K</i> =</span>
+                    <span class="summary-frac">
+                        <span class="summary-num"><i>L</i> &times; <i>W</i></span>
+                        <span class="summary-den"><i>H</i> (<i>L</i> + <i>W</i>)</span>
+                    </span>
+                    <span>=</span>
+                    <span class="summary-frac">
+                        <span class="summary-num" id="sum-k-num">-</span>
+                        <span class="summary-den" id="sum-k-den">-</span>
+                    </span>
+                    <span>= <b id="sum-k-val">-</b></span>
+                </div>
+            </div>
+
+            <!-- BY LINEAR INTERPOLATION FORMULA -->
+            <div style="margin-top: 18px;">
+                <div class="summary-subhead">BY LINEAR INTERPOLATION FORMULA</div>
+                <div class="summary-calc-equation">
+                    <span><b>&mu;F =</b></span>
+                    <span class="summary-frac">
+                        <span class="summary-num">(<i>Y2</i> - <i>Y1</i>)</span>
+                        <span class="summary-den">(<i>X2</i> - <i>X1</i>)</span>
+                    </span>
+                    <span><i>x</i> (<i>K</i> - <i>X1</i>) + <i>Y1</i></span>
+                </div>
+
+                <div class="summary-interp-grid">
+                    <div>
+                        <div><b>Y1 = <span id="sum-y1">-</span></b></div>
+                        <div><b>Y2 = <span id="sum-y2">-</span></b></div>
+                    </div>
+                    <div>
+                        <div><b>X1 = <span id="sum-x1">-</span></b></div>
+                        <div><b>X2 = <span id="sum-x2">-</span></b></div>
+                    </div>
+                    <div class="summary-interp-result">
+                        <b>= <span id="sum-uf-interp">-</span></b>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FROM TABLE: BY INTERPOLATION & FROM MAINTENANCE FACTOR -->
+            <div class="summary-two-col" style="margin-top: 18px;">
+                <div>
+                    <div class="summary-subhead">FROM TABLE: BY INTERPOLATION</div>
+                    <div class="summary-kv-line"><b>&mu;F = <span id="sum-uf-final">-</span></b></div>
+                </div>
+                <div>
+                    <div class="summary-subhead">FROM MAINTENANCE FACTOR</div>
+                    <div class="summary-kv-line"><b>&eta; = <span id="sum-eta">-</span></b></div>
+                </div>
+            </div>
+
+            <!-- DETERMINE NUMBER OF LUMINAIRES -->
+            <div style="margin-top: 18px;">
+                <div class="summary-subhead">DETERMINE NUMBER OF LUMINAIRES</div>
+                <div class="summary-calc-equation" style="flex-wrap: wrap;">
+                    <span><i>N</i> =</span>
+                    <span class="summary-frac">
+                        <span class="summary-num"><i>E</i> &times; <i>A</i></span>
+                        <span class="summary-den"><i>n</i> &times; &Phi; &times; &eta; &times; &mu;F</span>
+                    </span>
+                    <span>=</span>
+                    <span class="summary-frac">
+                        <span class="summary-num" id="sum-n-num">-</span>
+                        <span class="summary-den" id="sum-n-den">-</span>
+                    </span>
+                    <span>= <b id="sum-n-exact">-</b> &#8773; <b id="sum-n-final">-</b></span>
+                </div>
+            </div>
+
+            <!-- DETERMINE THE UNIT POWER DENSITY (UPD) -->
+            <div style="margin-top: 18px;">
+                <div class="summary-subhead">DETERMINE THE UNIT POWER DENSITY (UPD)</div>
+                <div class="summary-calc-equation" style="flex-wrap: wrap;">
+                    <span><b>UPD =</b></span>
+                    <span class="summary-frac">
+                        <span class="summary-num"><i>P<sub>L</sub></i></span>
+                        <span class="summary-den"><i>A</i></span>
+                    </span>
+                    <span>=</span>
+                    <span class="summary-frac">
+                        <span class="summary-num" id="sum-upd-num">-</span>
+                        <span class="summary-den" id="sum-upd-den">-</span>
+                    </span>
+                    <span>= <b id="sum-upd-val">-</b></span>
+                </div>
+            </div>
+
+            <!-- SIGNATORY BLOCK -->
+            <div class="summary-signatory-block">
+                <div>PEE:</div>
+                <div>PRC NO:</div>
+                <div>PTR:</div>
+                <div>DATE ISSUED:</div>
+                <div>PLACED ISSUED:</div>
+                <div>TIN:</div>
+            </div>
+
+            <!-- CLOSE & DONE BUTTONS -->
+            <div class="summary-action-btns">
+                <button type="button" onclick="closeSummaryModal()" class="summary-btn-close">
+                    CLOSE
+                </button>
+                <button id="summary-done-btn" type="button" onclick="confirmDoneSummary()" class="summary-btn-done">
+                    DONE
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================= COMPUTATION HISTORY MODAL ================= -->
+    <div id="history-modal" class="custom-modal" style="display: none;">
+        <div class="modal-content-box" style="max-width: 720px;">
+            <button onclick="closeHistoryModal()" class="modal-close-btn">&times;</button>
+            <h5 class="center-align" style="font-weight: 800; margin-bottom: 8px; color: #1A1A1A;">SAVED COMPUTATION HISTORY</h5>
+            <p id="history-student-sub" class="center-align" style="font-size: 0.85rem; font-weight: 700; color: #555; margin-top: 0; margin-bottom: 18px;"></p>
+
+            <div id="history-status-msg" class="center-align" style="font-weight: 700; font-size: 0.9rem; color: #333; padding: 14px 0;">
+                Loading saved computations...
+            </div>
+
+            <div id="history-list-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </div>
     </div>
 
@@ -352,5 +635,267 @@
     <!-- Materialize JavaScript -->
     <script src="materialize-v1.0.0/materialize/js/materialize.min.js"></script>
     <script src="function.js"></script>
+
+    <!-- ================= FIREBASE STUDENT LOGIN, LOGOUT & COMPUTATION HISTORY ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            collection,
+            addDoc,
+            getDocs,
+            deleteDoc,
+            serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAd6UtSsTiLL94bzMd0xbvz1MMouljQzGE",
+            authDomain: "illumination-calc.firebaseapp.com",
+            projectId: "illumination-calc",
+            storageBucket: "illumination-calc.firebasestorage.app",
+            messagingSenderId: "586253603343",
+            appId: "1:586253603343:web:42febe0af2e86f6fa1097a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const loginModal = document.getElementById("student-login-modal");
+        const loginForm = document.getElementById("student-login-form");
+        const studentIdInput = document.getElementById("login-student-id");
+        const birthdayInput = document.getElementById("login-birthday");
+        const errorMsg = document.getElementById("login-error-msg");
+        const submitBtn = document.getElementById("login-submit-btn");
+
+        const sessionBar = document.getElementById("student-session-bar");
+        const activeStudentDisplay = document.getElementById("active-student-display");
+        const logoutBtn = document.getElementById("logout-btn");
+
+        const historyModal = document.getElementById("history-modal");
+        const historyStudentSub = document.getElementById("history-student-sub");
+        const historyStatusMsg = document.getElementById("history-status-msg");
+        const historyListContainer = document.getElementById("history-list-container");
+
+        let cachedHistoryRecords = [];
+        let activeViewingDocId = null;
+
+        function setLoggedInState(studentId) {
+            activeStudentDisplay.textContent = studentId;
+            sessionBar.style.display = "flex";
+            loginModal.style.display = "none";
+        }
+
+        const savedStudent = sessionStorage.getItem("authenticatedStudent");
+        if (savedStudent) {
+            setLoggedInState(savedStudent);
+        }
+
+        birthdayInput.addEventListener("input", (e) => {
+            let val = e.target.value.replace(/\D/g, "");
+            if (val.length >= 3 && val.length <= 4) {
+                val = val.slice(0, 2) + "/" + val.slice(2);
+            } else if (val.length >= 5) {
+                val = val.slice(0, 2) + "/" + val.slice(2, 4) + "/" + val.slice(4, 8);
+            }
+            e.target.value = val;
+        });
+
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            errorMsg.style.display = "none";
+
+            const enteredId = studentIdInput.value.trim().toUpperCase();
+            const enteredBday = birthdayInput.value.trim();
+
+            const dateRegex = /^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])\/\d{4}$/;
+            if (!dateRegex.test(enteredBday)) {
+                errorMsg.textContent = "Invalid birthday format. Use MM/DD/YYYY (e.g. 05/15/2005).";
+                errorMsg.style.display = "block";
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "VERIFYING...";
+
+            try {
+                const docRef = doc(db, "students", enteredId);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists() && docSnap.data().birthday === enteredBday) {
+                    sessionStorage.setItem("authenticatedStudent", enteredId);
+                    setLoggedInState(enteredId);
+                } else {
+                    errorMsg.textContent = "Student Number or Birthday did not match our records.";
+                    errorMsg.style.display = "block";
+                }
+            } catch (err) {
+                console.error("Login verification error:", err);
+                errorMsg.textContent = "Connection error. Please check your internet or try again.";
+                errorMsg.style.display = "block";
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "VERIFY & ENTER";
+            }
+        });
+
+        // Save completed computation to Firestore under students/{studentId}/computations
+        window.saveComputationToFirestore = async function(snapshot) {
+            const studentId = sessionStorage.getItem("authenticatedStudent");
+            if (!studentId || !snapshot) return;
+
+            const compColRef = collection(db, "students", studentId, "computations");
+            await addDoc(compColRef, {
+                ...snapshot,
+                savedAtClient: new Date().toISOString(),
+                createdAt: serverTimestamp()
+            });
+        };
+
+        // Delete a single saved computation from Firestore
+        window.deleteComputationRecord = async function(docId, labelText) {
+            const studentId = sessionStorage.getItem("authenticatedStudent");
+            if (!studentId || !docId) return;
+
+            const confirmed = confirm(`Are you sure you want to delete "${labelText}" from your history?`);
+            if (!confirmed) return;
+
+            try {
+                const targetDocRef = doc(db, "students", studentId, "computations", docId);
+                await deleteDoc(targetDocRef);
+
+                if (activeViewingDocId === docId && typeof window.closeSummaryModal === "function") {
+                    activeViewingDocId = null;
+                    window.closeSummaryModal();
+                }
+
+                await window.openHistoryModal();
+            } catch (err) {
+                console.error("Error deleting computation:", err);
+                alert(`Failed to delete record: ${err.message || "Please try again."}`);
+            }
+        };
+
+        // Open and load computation history from Firestore
+        window.openHistoryModal = async function() {
+            const studentId = sessionStorage.getItem("authenticatedStudent");
+            if (!studentId) {
+                alert("Please log in first to view your computation history.");
+                return;
+            }
+
+            historyStudentSub.textContent = `Student Number: ${studentId}`;
+            historyListContainer.innerHTML = "";
+            historyStatusMsg.style.display = "block";
+            historyStatusMsg.textContent = "Loading saved computations...";
+            historyModal.style.display = "flex";
+
+            try {
+                const compColRef = collection(db, "students", studentId, "computations");
+                const querySnap = await getDocs(compColRef);
+
+                cachedHistoryRecords = [];
+                querySnap.forEach((docSnap) => {
+                    cachedHistoryRecords.push({
+                        id: docSnap.id,
+                        data: docSnap.data()
+                    });
+                });
+
+                // Sort newest first safely on the client
+                cachedHistoryRecords.sort((a, b) => {
+                    const timeA = a.data.createdAt?.toMillis ? a.data.createdAt.toMillis() : Date.parse(a.data.savedAtClient || 0) || 0;
+                    const timeB = b.data.createdAt?.toMillis ? b.data.createdAt.toMillis() : Date.parse(b.data.savedAtClient || 0) || 0;
+                    return timeB - timeA;
+                });
+
+                if (cachedHistoryRecords.length === 0) {
+                    historyStatusMsg.textContent = "No saved computations found yet. Click COMPLETE then DONE to save one.";
+                    return;
+                }
+
+                historyStatusMsg.style.display = "none";
+
+                cachedHistoryRecords.forEach((item, idx) => {
+                    const d = item.data;
+                    const recordLabel = `#${idx + 1} — ${d.location || "LOCATION"} (${d.lampName || "Lamp"})`;
+                    const dateLabel = d.createdAt && typeof d.createdAt.toDate === "function"
+                        ? d.createdAt.toDate().toLocaleString()
+                        : (d.savedAtClient ? new Date(d.savedAtClient).toLocaleString() : "Saved Record");
+
+                    const card = document.createElement("div");
+                    card.style.cssText = "background: #FDF1D2; border: 1.5px solid #D4910F; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;";
+
+                    const infoDiv = document.createElement("div");
+                    infoDiv.style.cssText = "text-align: left; flex: 1; min-width: 210px;";
+                    infoDiv.innerHTML = `
+                        <div style="font-weight: 800; font-size: 0.92rem; color: #111;">
+                            ${recordLabel}
+                        </div>
+                        <div style="font-size: 0.8rem; font-weight: 600; color: #333; margin-top: 3px;">
+                            Area: <b>${d.areaDisplay || "-"}</b> | N: <b>${d.nRounded || "-"} pcs</b> | UPD: <b>${d.updActual || "-"} W/m^2</b>
+                        </div>
+                        <div style="font-size: 0.74rem; color: #666; margin-top: 2px;">
+                            ${dateLabel}
+                        </div>
+                    `;
+
+                    const btnGroup = document.createElement("div");
+                    btnGroup.style.cssText = "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;";
+
+                    const viewBtn = document.createElement("button");
+                    viewBtn.type = "button";
+                    viewBtn.textContent = "VIEW SUMMARY";
+                    viewBtn.style.cssText = "background: #F3B732; color: #111; border: 1.5px solid #B67A08; border-radius: 8px; padding: 7px 14px; font-weight: 800; font-size: 0.78rem; cursor: pointer;";
+                    viewBtn.addEventListener("click", () => {
+                        activeViewingDocId = item.id;
+                        if (typeof window.openSavedSummary === "function") {
+                            window.openSavedSummary(d);
+                        }
+                    });
+
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.textContent = "DELETE";
+                    delBtn.style.cssText = "background: #B71C1C; color: #fff; border: 1.5px solid #6E0E0E; border-radius: 8px; padding: 7px 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;";
+                    delBtn.addEventListener("click", () => {
+                        window.deleteComputationRecord(item.id, recordLabel);
+                    });
+
+                    btnGroup.appendChild(viewBtn);
+                    btnGroup.appendChild(delBtn);
+
+                    card.appendChild(infoDiv);
+                    card.appendChild(btnGroup);
+                    historyListContainer.appendChild(card);
+                });
+            } catch (err) {
+                console.error("Error loading history:", err);
+                historyStatusMsg.textContent = `Failed to load computation history: ${err.message || "Please try again."}`;
+            }
+        };
+
+        window.closeHistoryModal = function() {
+            historyModal.style.display = "none";
+        };
+
+        logoutBtn.addEventListener("click", () => {
+            sessionStorage.removeItem("authenticatedStudent");
+            sessionBar.style.display = "none";
+            activeStudentDisplay.textContent = "";
+            activeViewingDocId = null;
+
+            loginForm.reset();
+            errorMsg.style.display = "none";
+
+            if (typeof closeSummaryModal === "function") closeSummaryModal();
+            if (typeof closeHistoryModal === "function") closeHistoryModal();
+            if (typeof resetCalculator === "function") resetCalculator();
+            if (typeof showLanding === "function") showLanding();
+
+            loginModal.style.display = "flex";
+        });
+    </script>
 </body>
 </html>

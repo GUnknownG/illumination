@@ -35,6 +35,87 @@ function closeTableModal() {
     document.getElementById('table-modal').style.display = 'none';
 }
 
+// Track whether summary modal is showing a live computation or a historical record
+let isViewingHistoryRecord = false;
+let currentSummarySnapshot = null;
+
+// Summary Modal Functions
+function openSummaryModal() {
+    isViewingHistoryRecord = false;
+    const doneBtn = document.getElementById('summary-done-btn');
+    if (doneBtn) {
+        doneBtn.textContent = 'DONE';
+        doneBtn.disabled = false;
+    }
+    populateSummarySheet();
+    document.getElementById('summary-modal').style.display = 'flex';
+}
+
+function openSavedSummary(record) {
+    if (!record) return;
+    isViewingHistoryRecord = true;
+    renderSummaryFromData(record);
+    const doneBtn = document.getElementById('summary-done-btn');
+    if (doneBtn) {
+        doneBtn.textContent = 'DONE';
+        doneBtn.disabled = false;
+    }
+    document.getElementById('summary-modal').style.display = 'flex';
+}
+
+function closeSummaryModal() {
+    const summaryModal = document.getElementById('summary-modal');
+    if (summaryModal) summaryModal.style.display = 'none';
+    isViewingHistoryRecord = false;
+}
+
+async function confirmDoneSummary() {
+    if (isViewingHistoryRecord) {
+        closeSummaryModal();
+        return;
+    }
+
+    const doneBtn = document.getElementById('summary-done-btn');
+    if (doneBtn) {
+        doneBtn.disabled = true;
+        doneBtn.textContent = 'SAVING...';
+    }
+
+    try {
+        if (typeof window.saveComputationToFirestore === 'function' && currentSummarySnapshot) {
+            await window.saveComputationToFirestore(currentSummarySnapshot);
+        }
+    } catch (err) {
+        console.error('Error saving computation to history:', err);
+    } finally {
+        if (doneBtn) {
+            doneBtn.disabled = false;
+            doneBtn.textContent = 'DONE';
+        }
+    }
+
+    const locName = getSelectedLocationName();
+    const lampName = getSelectedLampName();
+    let msg = 'Computation completed and saved to history!';
+    if (locName && lampName) {
+        msg = `Computation for ${locName} (${lampName}) completed and saved to history!`;
+    } else if (locName) {
+        msg = `Computation for ${locName} completed and saved to history!`;
+    } else if (lampName) {
+        msg = `Computation using ${lampName} completed and saved to history!`;
+    }
+    alert(msg);
+    closeSummaryModal();
+    resetCalculator();
+    showLanding();
+}
+
+// Room / Location Elements
+const locationSelect = document.getElementById('room-location-select');
+const customLocationRow = document.getElementById('custom-location-row');
+const customLocationInput = document.getElementById('custom-location-input');
+const luxHint = document.getElementById('recommended-lux-hint');
+
 // Input Elements
 const lengthInput = document.getElementById('length-input');
 const widthInput = document.getElementById('width-input');
@@ -43,13 +124,67 @@ const areaOutput = document.getElementById('area-output');
 const heightInput = document.getElementById('height-input');
 const workHeightInput = document.getElementById('work-height-input');
 const hmOutput = document.getElementById('hm-output');
+const lampNameInput = document.getElementById('lamp-name-input');
 
 // Output Elements sa 3rd Page
 const kValOutput = document.getElementById('k-val-output');
 const kStatusNote = document.getElementById('k-status-note');
 const interpolationSection = document.getElementById('interpolation-section');
+const interpolationValuesBox = document.getElementById('interpolation-values-display');
 const interpolationCalcOutput = document.getElementById('interpolation-calc-output');
 const ufFinalOutput = document.getElementById('uf-final-output');
+
+// Store latest interpolation / room index details for summary sheet
+let lastSummaryMeta = {
+    kVal: '-',
+    x1: '-',
+    x2: '-',
+    y1: '-',
+    y2: '-',
+    ufInterp: '-',
+    ufFinal: '-',
+    eta: '0.85',
+    nExact: '0.00',
+    nRounded: 0,
+    updActual: '0.00'
+};
+
+// Helper para kunin ang napiling Location Name
+function getSelectedLocationName() {
+    if (!locationSelect || !locationSelect.value) return '';
+    if (locationSelect.value === 'Custom') {
+        return customLocationInput ? customLocationInput.value.trim() : '';
+    }
+    return locationSelect.value;
+}
+
+// Helper para kunin ang inilagay na Lamp Name / Type
+function getSelectedLampName() {
+    return lampNameInput ? lampNameInput.value.trim() : '';
+}
+
+// Room / Location Selector Event Listener (ipinapakita ang recommended lux, pero mano-mano ang input ng E)
+if (locationSelect) {
+    locationSelect.addEventListener('change', () => {
+        const selectedOption = locationSelect.options[locationSelect.selectedIndex];
+        const val = locationSelect.value;
+        const recLux = selectedOption.getAttribute('data-lux');
+
+        if (val === 'Custom') {
+            if (customLocationRow) customLocationRow.style.display = 'flex';
+            if (luxHint) luxHint.style.display = 'none';
+            if (customLocationInput) customLocationInput.focus();
+        } else {
+            if (customLocationRow) customLocationRow.style.display = 'none';
+            if (customLocationInput) customLocationInput.value = '';
+
+            if (recLux && luxHint) {
+                luxHint.textContent = `💡 Recommended Illuminance for ${val}: ${recLux} lux`;
+                luxHint.style.display = 'block';
+            }
+        }
+    });
+}
 
 // Area & Mounting Height Computation
 function calculateArea() {
@@ -82,12 +217,17 @@ const ufTable = [
     { ceiling: 0.5, wall: 0.1, floor: 0.2, values: { 0.75: 0.27, 1: 0.32, 1.25: 0.37, 1.5: 0.41, 2: 0.48, 2.5: 0.53, 3: 0.57, 4: 0.62, 5: 0.66 } },
     { ceiling: 0.3, wall: 0.5, floor: 0.2, values: { 0.75: 0.30, 1: 0.37, 1.25: 0.41, 1.5: 0.45, 2: 0.52, 2.5: 0.57, 3: 0.60, 4: 0.65, 5: 0.69 } },
     { ceiling: 0.3, wall: 0.3, floor: 0.2, values: { 0.75: 0.28, 1: 0.33, 1.25: 0.38, 1.5: 0.41, 2: 0.47, 2.5: 0.51, 3: 0.54, 4: 0.59, 5: 0.62 } },
-    { ceiling: 0.3, wall: 0.1, floor: 0.2, values: { 0.75: 0.24, 1: 0.29, 1.25: 0.34, 1.5: 0.37, 2: 0.43, 2.5: 0.48, 3: 0.51, 4: 0.56, 5: 0.59 } }
+    { ceiling: 0.3, wall: 0.1, floor: 0.2, values: { 0.75: 0.24, 1: 0.29, 1.25: 0.34, 1.5: 0.37, 2: 0.43, 2.5: 0.48, 3: 0.51, 4: 0.56, 5: 0.59 } },
+    { ceiling: 0, wall: 0, floor: 0, values: { 0.75: 0.19, 1: 0.23, 1.25: 0.27, 1.5: 0.30, 2: 0.35, 2.5: 0.39, 3: 0.42, 4: 0.46, 5: 0.48 } }
 ];
 
 const standardIndices = [0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
 
-// Computation sa 3rd Page (Room Index K)
+function toggleInterpolationUI(show) {
+    if (interpolationSection) interpolationSection.style.display = show ? "flex" : "none";
+    if (interpolationValuesBox) interpolationValuesBox.style.display = show ? "block" : "none";
+}
+
 function calculateResultsThirdPage() {
     const L = parseFloat(lengthInput.value) || 0;
     const W = parseFloat(widthInput.value) || 0;
@@ -98,20 +238,20 @@ function calculateResultsThirdPage() {
 
     if (L === 0 || W === 0 || hm === 0 || (L + W) === 0) {
         kValOutput.value = "Error";
+        lastSummaryMeta.kVal = "Error";
+        toggleInterpolationUI(false);
         return;
     }
 
-    // Pormula: K = (L * W) / (hm * (L + W))
     const K = (L * W) / (hm * (L + W));
-    
-    // I-round off sa 2 decimal places
     const kRounded = parseFloat(K.toFixed(2));
     kValOutput.value = kRounded.toFixed(2);
+    lastSummaryMeta.kVal = kRounded.toFixed(2);
 
     if (isNaN(ceilRef) || isNaN(wallRef)) {
         kStatusNote.innerText = "*PLEASE ENTER CEILING & WALL REFLECTANCE ON 2ND PAGE";
         kStatusNote.style.color = "red";
-        interpolationSection.style.display = "none";
+        toggleInterpolationUI(false);
         return;
     }
 
@@ -120,41 +260,53 @@ function calculateResultsThirdPage() {
     if (!matchedRow) {
         kStatusNote.innerText = "*REFLECTANCE NOT FOUND IN TABLE";
         kStatusNote.style.color = "red";
-        interpolationSection.style.display = "none";
+        toggleInterpolationUI(false);
         return;
     }
 
     let ufValue = null;
 
-    // 1. Kung eksaktong nasa table ang K
     if (matchedRow.values[kRounded] !== undefined) {
         ufValue = matchedRow.values[kRounded];
         kStatusNote.innerText = "*ROOM INDEX IS IN THE TABLE";
         kStatusNote.style.color = "green";
-        interpolationSection.style.display = "none";
+        toggleInterpolationUI(false);
         ufFinalOutput.value = ufValue.toFixed(4);
-    } 
-    // 2. Kung ang K ay mas mababa sa pinakamababa sa table (< 0.75) -> Direktang gamitin ang 0.75 value
-    else if (kRounded < standardIndices[0]) {
+        lastSummaryMeta.x1 = kRounded;
+        lastSummaryMeta.x2 = kRounded;
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else if (kRounded < standardIndices[0]) {
         ufValue = matchedRow.values[standardIndices[0]];
-        kStatusNote.innerText = "*ROOM INDEX IS BELOW TABLE LIMIT (USING 0.75 VALUE)";
+        kStatusNote.innerText = "*BELOW TABLE RANGE (USING MINIMUM TABLE VALUE AT K = 0.75)";
         kStatusNote.style.color = "orange";
-        interpolationSection.style.display = "none"; // Itago ang interpolation section dahil walang interpolation na magaganap
+        toggleInterpolationUI(false);
         ufFinalOutput.value = ufValue.toFixed(4);
-    }
-    // 3. Kung lampas sa pinakamataas (> 5) -> Gamitin ang huling value (5)
-    else if (kRounded > standardIndices[standardIndices.length - 1]) {
+        lastSummaryMeta.x1 = standardIndices[0];
+        lastSummaryMeta.x2 = standardIndices[0];
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else if (kRounded > standardIndices[standardIndices.length - 1]) {
         ufValue = matchedRow.values[standardIndices[standardIndices.length - 1]];
-        kStatusNote.innerText = "*ROOM INDEX IS ABOVE TABLE LIMIT (USING 5.0 VALUE)";
+        kStatusNote.innerText = "*ABOVE TABLE RANGE (USING MAXIMUM TABLE VALUE AT K = 5.0)";
         kStatusNote.style.color = "orange";
-        interpolationSection.style.display = "none";
+        toggleInterpolationUI(false);
         ufFinalOutput.value = ufValue.toFixed(4);
-    }
-    // 4. Kung nasa pagitan (Kailangang mag-interpolate)
-    else {
+        const lastIdx = standardIndices[standardIndices.length - 1];
+        lastSummaryMeta.x1 = lastIdx;
+        lastSummaryMeta.x2 = lastIdx;
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else {
         kStatusNote.innerText = "*ROOM INDEX IS NOT IN TABLE (INTERPOLATING)";
         kStatusNote.style.color = "red";
-        interpolationSection.style.display = "flex";
+        toggleInterpolationUI(true);
 
         let x1 = standardIndices[0];
         let x2 = standardIndices[1];
@@ -170,22 +322,42 @@ function calculateResultsThirdPage() {
         const y1 = matchedRow.values[x1];
         const y2 = matchedRow.values[x2];
 
-        // I-display ang x1, x2, y1, y2 sa screen
-        if(document.getElementById('val-x1')) document.getElementById('val-x1').innerText = x1;
-        if(document.getElementById('val-x2')) document.getElementById('val-x2').innerText = x2;
-        if(document.getElementById('val-y1')) document.getElementById('val-y1').innerText = y1;
-        if(document.getElementById('val-y2')) document.getElementById('val-y2').innerText = y2;
+        if (document.getElementById('val-x1')) document.getElementById('val-x1').innerHTML = `<strong>${x1}</strong>`;
+        if (document.getElementById('val-x2')) document.getElementById('val-x2').innerHTML = `<strong>${x2}</strong>`;
+        if (document.getElementById('val-y1')) document.getElementById('val-y1').innerHTML = `<strong>${y1}</strong>`;
+        if (document.getElementById('val-y2')) document.getElementById('val-y2').innerHTML = `<strong>${y2}</strong>`;
 
-        // Linear Interpolation Formula
         ufValue = y1 + ((kRounded - x1) / (x2 - x1)) * (y2 - y1);
 
-        interpolationCalcOutput.value = ufValue.toFixed(4);
+        if (interpolationCalcOutput) interpolationCalcOutput.value = ufValue.toFixed(4);
         ufFinalOutput.value = ufValue.toFixed(4);
+
+        lastSummaryMeta.x1 = x1;
+        lastSummaryMeta.x2 = x2;
+        lastSummaryMeta.y1 = y1;
+        lastSummaryMeta.y2 = y2;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
     }
 }
 
-// Final Computation sa 4th Page
 function calculateFinalResults() {
+    const locName = getSelectedLocationName();
+    const lampName = getSelectedLampName();
+    const locBanner = document.getElementById('result-location-banner');
+    const locNameSpan = document.getElementById('result-location-name');
+    if (locBanner && locNameSpan) {
+        const parts = [];
+        if (locName) parts.push(`LOCATION: ${locName.toUpperCase()}`);
+        if (lampName) parts.push(`LAMP: ${lampName.toUpperCase()}`);
+        if (parts.length > 0) {
+            locNameSpan.textContent = parts.join(' | ');
+            locBanner.style.display = 'block';
+        } else {
+            locBanner.style.display = 'none';
+        }
+    }
+
     const E = parseFloat(document.getElementById('illuminance-input').value) || 0;
     const A = parseFloat(document.getElementById('area-output').value) || 0;
     const phi = parseFloat(document.getElementById('luminous-flux-input').value) || 0;
@@ -201,7 +373,6 @@ function calculateFinalResults() {
     }
 
     const nRoundedUp = Math.ceil(N);
-    
     document.getElementById('n-output').value = N.toFixed(2) + " ~ " + nRoundedUp;
 
     let UPD_actual = 0;
@@ -212,26 +383,142 @@ function calculateFinalResults() {
     }
 
     document.getElementById('upd-output').value = UPD_actual.toFixed(2) + " ~ " + UPD_rounded.toFixed(2);
+
+    lastSummaryMeta.eta = eta;
+    lastSummaryMeta.ufFinal = uf > 0 ? uf.toFixed(4) : lastSummaryMeta.ufFinal;
+    lastSummaryMeta.nExact = N.toFixed(2);
+    lastSummaryMeta.nRounded = nRoundedUp;
+    lastSummaryMeta.updActual = UPD_actual.toFixed(2);
 }
 
-// Complete Function
+function renderSummaryFromData(data) {
+    document.getElementById('sum-l').textContent = data.lDisplay || '-';
+    document.getElementById('sum-w').textContent = data.wDisplay || '-';
+    document.getElementById('sum-h').textContent = data.hDisplay || '-';
+    document.getElementById('sum-work-h').textContent = data.workHDisplay || '-';
+    document.getElementById('sum-area').textContent = data.areaDisplay || '-';
+
+    document.getElementById('sum-rho-ceil').textContent = data.rhoCeil ?? '-';
+    document.getElementById('sum-rho-wall').textContent = data.rhoWall ?? '-';
+    document.getElementById('sum-rho-work').textContent = data.rhoWork ?? '-';
+
+    document.getElementById('sum-location').textContent = (data.location || 'LOCATION').toUpperCase();
+    document.getElementById('sum-lux').textContent = data.luxDisplay || '-';
+    document.getElementById('sum-lamp-name').textContent = data.lampName || 'SELECTED LAMP';
+    document.getElementById('sum-flux').textContent = data.fluxDisplay || '-';
+
+    document.getElementById('sum-k-num').textContent = data.kNum || '-';
+    document.getElementById('sum-k-den').textContent = data.kDen || '-';
+    document.getElementById('sum-k-val').textContent = data.kVal || '-';
+
+    document.getElementById('sum-y1').textContent = data.y1 ?? '-';
+    document.getElementById('sum-y2').textContent = data.y2 ?? '-';
+    document.getElementById('sum-x1').textContent = data.x1 ?? '-';
+    document.getElementById('sum-x2').textContent = data.x2 ?? '-';
+    document.getElementById('sum-uf-interp').textContent = data.ufInterp ?? '-';
+
+    document.getElementById('sum-uf-final').textContent = data.ufFinal ?? '-';
+    document.getElementById('sum-eta').textContent = data.eta ?? '-';
+
+    document.getElementById('sum-n-num').textContent = data.nNum || '-';
+    document.getElementById('sum-n-den').textContent = data.nDen || '-';
+    document.getElementById('sum-n-exact').textContent = data.nExact ?? '-';
+    document.getElementById('sum-n-final').textContent = data.nFinalLabel || '-';
+
+    document.getElementById('sum-upd-num').textContent = data.updNum || '-';
+    document.getElementById('sum-upd-den').textContent = data.updDen || '-';
+    document.getElementById('sum-upd-val').textContent = data.updVal || '-';
+}
+
+function populateSummarySheet() {
+    calculateResultsThirdPage();
+    calculateFinalResults();
+
+    const L = parseFloat(lengthInput.value) || 0;
+    const W = parseFloat(widthInput.value) || 0;
+    const H = parseFloat(heightInput.value) || 0;
+    const workH = parseFloat(workHeightInput.value) || 0;
+    const A = parseFloat(areaOutput.value) || (L * W);
+
+    const ceilRef = parseFloat(document.getElementById('ceiling-ref').value);
+    const wallRef = parseFloat(document.getElementById('wall-ref').value);
+    const workRef = parseFloat(document.getElementById('work-ref').value);
+
+    const locName = getSelectedLocationName() || 'LOCATION';
+    const lampName = getSelectedLampName() || 'SELECTED LAMP';
+    const E = parseFloat(document.getElementById('illuminance-input').value) || 0;
+    const phi = parseFloat(document.getElementById('luminous-flux-input').value) || 0;
+    const n = parseFloat(document.getElementById('n-lamp-input').value) || 1;
+    const P = parseFloat(document.getElementById('wattage-input').value) || 0;
+    const eta = parseFloat(document.getElementById('eta-input').value) || 0.85;
+    const uf = parseFloat(ufFinalOutput.value) || 0;
+
+    const kNum = (L * W).toFixed(2);
+    const kDen = `${H}(${L}+${W})`;
+    const ufFinalStr = uf > 0 ? uf.toFixed(4) : lastSummaryMeta.ufFinal;
+    const nNum = `${E}lux × ${A.toFixed(2)}m^2`;
+    const nDen = `${n}×${phi}×${eta}×${ufFinalStr}`;
+    const nFinalLabel = `${lastSummaryMeta.nRounded} ${lampName}`;
+    const totalWattage = (P * lastSummaryMeta.nRounded).toFixed(2);
+    const updNum = `(${P}W)(${lastSummaryMeta.nRounded}) = ${totalWattage}W`;
+    const updDen = `${A.toFixed(2)}m^2`;
+    const updVal = `${lastSummaryMeta.updActual}W/m^2`;
+
+    currentSummarySnapshot = {
+        lDisplay: `${L}m`,
+        wDisplay: `${W}m`,
+        hDisplay: `${H}m`,
+        workHDisplay: `${workH}m`,
+        areaDisplay: `${A.toFixed(2)}m^2`,
+        rhoCeil: isNaN(ceilRef) ? '-' : ceilRef,
+        rhoWall: isNaN(wallRef) ? '-' : wallRef,
+        rhoWork: isNaN(workRef) ? '-' : workRef,
+        location: locName.toUpperCase(),
+        luxDisplay: `${E} lux`,
+        lampName: lampName,
+        fluxDisplay: `${phi} lm`,
+        kNum: kNum,
+        kDen: kDen,
+        kVal: lastSummaryMeta.kVal,
+        y1: lastSummaryMeta.y1,
+        y2: lastSummaryMeta.y2,
+        x1: lastSummaryMeta.x1,
+        x2: lastSummaryMeta.x2,
+        ufInterp: lastSummaryMeta.ufInterp,
+        ufFinal: ufFinalStr,
+        eta: eta,
+        nNum: nNum,
+        nDen: nDen,
+        nExact: lastSummaryMeta.nExact,
+        nRounded: lastSummaryMeta.nRounded,
+        nFinalLabel: nFinalLabel,
+        updNum: updNum,
+        updDen: updDen,
+        updVal: updVal,
+        updActual: lastSummaryMeta.updActual
+    };
+
+    renderSummaryFromData(currentSummarySnapshot);
+}
+
 function completeCalculation() {
-    alert('Computation completed successfully!');
-    resetCalculator();
-    showLanding();
+    openSummaryModal();
 }
 
-// Reset Function
 function resetCalculator() {
-    const allInputs = document.querySelectorAll('input');
+    const allInputs = document.querySelectorAll('#computation-page input, #third-page input, #fourth-page input');
     allInputs.forEach(input => {
-        if(input.id !== 'eta-input') {
+        if (input.id !== 'eta-input') {
             input.value = '';
         }
     });
+
+    if (locationSelect) locationSelect.selectedIndex = 0;
+    if (customLocationRow) customLocationRow.style.display = 'none';
+    if (luxHint) luxHint.style.display = 'none';
+    currentSummarySnapshot = null;
 }
 
-// Event Listeners
 if (lengthInput && widthInput) {
     lengthInput.addEventListener('input', calculateArea);
     widthInput.addEventListener('input', calculateArea);
@@ -240,25 +527,4 @@ if (lengthInput && widthInput) {
 if (heightInput && workHeightInput) {
     heightInput.addEventListener('input', calculateHm);
     workHeightInput.addEventListener('input', calculateHm);
-}
-// Function para i-check at ipakita ang fake ad pagka-load ng site
-window.addEventListener('DOMContentLoaded', () => {
-    // Kung hindi pa nila nakikita o natatapos ang session, ipalabas ang ad
-    if (!sessionStorage.getItem('adShown')) {
-        document.getElementById('fake-ad-modal').style.display = 'flex';
-    }
-});
-
-// Pagsara ng Ad kapag clinick ang 'X' o 'OK' button
-function closeAdModal() {
-    document.getElementById('fake-ad-modal').style.display = 'none';
-    sessionStorage.setItem('adShown', 'true'); // Para hindi na ulit lumabas habang nag-aapp sila
-}
-
-if(document.getElementById('close-ad-btn')) {
-    document.getElementById('close-ad-btn').addEventListener('click', closeAdModal);
-}
-
-if(document.getElementById('ok-ad-btn')) {
-    document.getElementById('ok-ad-btn').addEventListener('click', closeAdModal);
 }
