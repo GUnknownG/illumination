@@ -643,12 +643,15 @@
             getFirestore,
             doc,
             getDoc,
+            updateDoc,
+            increment,
             collection,
             addDoc,
             getDocs,
             deleteDoc,
             serverTimestamp
         } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
 
         const firebaseConfig = {
             apiKey: "AIzaSyAd6UtSsTiLL94bzMd0xbvz1MMouljQzGE",
@@ -702,7 +705,7 @@
             e.target.value = val;
         });
 
-        loginForm.addEventListener("submit", async (e) => {
+                loginForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             errorMsg.style.display = "none";
 
@@ -724,6 +727,26 @@
                 const docSnap = await getDoc(docRef);
 
                 if (docSnap.exists() && docSnap.data().birthday === enteredBday) {
+                    const studentData = docSnap.data();
+
+                    // I-record ang login sa Firestore (login_logs + students/{studentId})
+                    try {
+                        await addDoc(collection(db, "login_logs"), {
+                            studentId: enteredId,
+                            studentName: studentData.name || studentData.fullName || "",
+                            loginAt: serverTimestamp(),
+                            loginAtClient: new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" }),
+                            device: navigator.userAgent
+                        });
+
+                        await updateDoc(docRef, {
+                            lastLoginAt: serverTimestamp(),
+                            loginCount: increment(1)
+                        });
+                    } catch (logErr) {
+                        console.warn("Login log could not be saved (check Firestore rules):", logErr);
+                    }
+
                     sessionStorage.setItem("authenticatedStudent", enteredId);
                     setLoggedInState(enteredId);
                 } else {
