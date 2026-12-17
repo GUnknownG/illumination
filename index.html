@@ -41,14 +41,14 @@
                 <p id="login-error-msg" style="color: #B71C1C; font-weight: 800; font-size: 0.8rem; margin: 2px 0 0; display: none; text-align: center;"></p>
 
                 <button type="submit" id="login-submit-btn" class="custom-yellow-btn" style="width: 100%; font-size: 1.05rem; height: 46px; line-height: 46px; margin-top: 6px; cursor: pointer;">
-                    LOGIN
+                    VERIFY & ENTER
                 </button>
             </form>
         </div>
     </div>
 
     <!-- ================= TOP SESSION BAR (STUDENT ID + HISTORY + LOGOUT) ================= -->
-    <div id="student-session-bar" style="display: none; background: #1e1e1e; color: #fff; padding: 6px 16px; font-size: 0.82rem; font-weight: 700; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; gap: 10px; flex-wrap: wrap;">
+        <div id="student-session-bar" style="display: none; position: sticky; top: 0; z-index: 1001; background: #1e1e1e; color: #fff; padding: 6px 16px; font-size: 0.82rem; font-weight: 700; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; gap: 10px; flex-wrap: wrap;">
         <span>LOGGED IN: <strong id="active-student-display" style="color: #FFD54F;"></strong></span>
         <div style="display: flex; align-items: center; gap: 8px;">
             <button id="history-btn" type="button" onclick="openHistoryModal()" style="background: #F3B732; color: #111; border: 1.5px solid #000; border-radius: 6px; padding: 4px 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;">
@@ -457,7 +457,7 @@
                 <div class="summary-where-line"><b>K</b> = ROOM FACTOR</div>
             </div>
 
-            <!-- AREA DIMENSION & REFLECTANCE (ρ) -->
+                        <!-- AREA DIMENSION & REFLECTANCE (ρ) -->
             <div class="summary-two-col">
                 <div>
                     <div class="summary-subhead">AREA DIMENSION</div>
@@ -465,8 +465,10 @@
                     <div class="summary-kv-line"><b>W</b> = <span id="sum-w">-</span></div>
                     <div class="summary-kv-line"><b>H</b> = <span id="sum-h">-</span></div>
                     <div class="summary-kv-line"><b>h</b> = <span id="sum-work-h">-</span></div>
+                    <div class="summary-kv-line" id="sum-hm-row"><b>Hm</b> = <span id="sum-hm">0.0m</span></div>
                     <div class="summary-kv-line"><b>A</b> = <span id="sum-area">-</span></div>
                 </div>
+
                 <div>
                     <div class="summary-subhead">REFLECTANCE (&rho;)</div>
                     <div class="summary-kv-line"><b>&rho; CEILING</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span id="sum-rho-ceil">-</span></div>
@@ -560,7 +562,7 @@
                         <span class="summary-num" id="sum-n-num">-</span>
                         <span class="summary-den" id="sum-n-den">-</span>
                     </span>
-                    <span>= <b id="sum-n-exact">-</b> &#8773; <b id="sum-n-final">-</b></span>
+                    <span>= <b id="sum-n-exact">-</b> = <b id="sum-n-final">-</b></span>
                 </div>
             </div>
 
@@ -579,8 +581,17 @@
                         <span class="summary-den" id="sum-upd-den">-</span>
                     </span>
                     <span>= <b id="sum-upd-val">-</b></span>
+                    <span id="sum-upd-or-block" style="display: none; align-items: center; gap: 8px; margin-left: 8px;">
+                        <span>or</span>
+                        <span class="summary-frac">
+                            <span class="summary-num" id="sum-upd-num-2">-</span>
+                            <span class="summary-den" id="sum-upd-den-2">-</span>
+                        </span>
+                        <span>= <b id="sum-upd-val-2">-</b></span>
+                    </span>
                 </div>
             </div>
+
 
             <!-- SIGNATORY BLOCK -->
             <div class="summary-signatory-block">
@@ -873,10 +884,15 @@
                     viewBtn.style.cssText = "background: #F3B732; color: #111; border: 1.5px solid #B67A08; border-radius: 8px; padding: 7px 14px; font-weight: 800; font-size: 0.78rem; cursor: pointer;";
                     viewBtn.addEventListener("click", () => {
                         activeViewingDocId = item.id;
+                        window.openedSummaryFromHistory = true;
+                        if (typeof window.closeHistoryModal === "function") {
+                            window.closeHistoryModal();
+                        }
                         if (typeof window.openSavedSummary === "function") {
                             window.openSavedSummary(d);
                         }
                     });
+
 
                     const delBtn = document.createElement("button");
                     delBtn.type = "button";
@@ -903,11 +919,13 @@
             historyModal.style.display = "none";
         };
 
-        logoutBtn.addEventListener("click", () => {
+            logoutBtn.addEventListener("click", () => {
             sessionStorage.removeItem("authenticatedStudent");
             sessionBar.style.display = "none";
             activeStudentDisplay.textContent = "";
             activeViewingDocId = null;
+            window.openedSummaryFromHistory = false;
+
 
             loginForm.reset();
             errorMsg.style.display = "none";

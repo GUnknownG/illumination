@@ -39,9 +39,9 @@ function closeTableModal() {
 let isViewingHistoryRecord = false;
 let currentSummarySnapshot = null;
 
-// Summary Modal Functions
 function openSummaryModal() {
     isViewingHistoryRecord = false;
+    window.openedSummaryFromHistory = false;
     const doneBtn = document.getElementById('summary-done-btn');
     if (doneBtn) {
         doneBtn.textContent = 'DONE';
@@ -66,8 +66,14 @@ function openSavedSummary(record) {
 function closeSummaryModal() {
     const summaryModal = document.getElementById('summary-modal');
     if (summaryModal) summaryModal.style.display = 'none';
+    const shouldReopenHistory = isViewingHistoryRecord && window.openedSummaryFromHistory;
     isViewingHistoryRecord = false;
+    window.openedSummaryFromHistory = false;
+    if (shouldReopenHistory && typeof window.openHistoryModal === 'function') {
+        window.openHistoryModal();
+    }
 }
+
 
 async function confirmDoneSummary() {
     if (isViewingHistoryRecord) {
@@ -372,23 +378,153 @@ function calculateFinalResults() {
         N = (E * A) / denominator;
     }
 
-    const nRoundedUp = Math.ceil(N);
-    document.getElementById('n-output').value = N.toFixed(2) + " ~ " + nRoundedUp;
-
-    let UPD_actual = 0;
-    let UPD_rounded = 0;
-    if (A > 0) {
-        UPD_actual = (P * N) / A;
-        UPD_rounded = (P * nRoundedUp) / A;
+    const nLow = Math.floor(N);
+    const nHigh = Math.ceil(N);
+    if (nLow === nHigh) {
+        document.getElementById('n-output').value = `${N.toFixed(2)} (${nHigh})`;
+    } else {
+        document.getElementById('n-output').value = `${N.toFixed(2)} (${nLow} or ${nHigh})`;
     }
 
-    document.getElementById('upd-output').value = UPD_actual.toFixed(2) + " ~ " + UPD_rounded.toFixed(2);
+    let UPD_actual = 0;
+    let UPD_low = 0;
+    let UPD_high = 0;
+    if (A > 0) {
+        UPD_actual = (P * N) / A;
+        UPD_low = (P * nLow) / A;
+        UPD_high = (P * nHigh) / A;
+    }
+
+    if (nLow === nHigh) {
+        document.getElementById('upd-output').value = `${UPD_actual.toFixed(2)} (${UPD_high.toFixed(2)})`;
+    } else {
+        document.getElementById('upd-output').value = `${UPD_actual.toFixed(2)} (${UPD_low.toFixed(2)} - ${UPD_high.toFixed(2)})`;
+    }
 
     lastSummaryMeta.eta = eta;
     lastSummaryMeta.ufFinal = uf > 0 ? uf.toFixed(4) : lastSummaryMeta.ufFinal;
     lastSummaryMeta.nExact = N.toFixed(2);
-    lastSummaryMeta.nRounded = nRoundedUp;
+    lastSummaryMeta.nRounded = nHigh;
     lastSummaryMeta.updActual = UPD_actual.toFixed(2);
+}
+
+
+function calculateResultsThirdPage() {
+    const L = parseFloat(lengthInput.value) || 0;
+    const W = parseFloat(widthInput.value) || 0;
+    const H = parseFloat(heightInput.value) || 0;
+    const rawWorkH = workHeightInput ? workHeightInput.value.trim() : '';
+    const hasWorkH = rawWorkH !== '' && !isNaN(parseFloat(rawWorkH));
+    const workH = hasWorkH ? parseFloat(rawWorkH) : 0;
+    const hmComputed = hasWorkH ? (H - workH) : 0;
+    const divisorHeight = (hasWorkH && hmComputed > 0) ? hmComputed : H;
+
+    const ceilRef = parseFloat(document.getElementById('ceiling-ref').value);
+    const wallRef = parseFloat(document.getElementById('wall-ref').value);
+
+    if (L === 0 || W === 0 || divisorHeight === 0 || (L + W) === 0) {
+        kValOutput.value = "Error";
+        lastSummaryMeta.kVal = "Error";
+        toggleInterpolationUI(false);
+        return;
+    }
+
+    const K = (L * W) / (divisorHeight * (L + W));
+    const kRounded = parseFloat(K.toFixed(2));
+    kValOutput.value = kRounded.toFixed(2);
+    lastSummaryMeta.kVal = kRounded.toFixed(2);
+
+    if (isNaN(ceilRef) || isNaN(wallRef)) {
+        kStatusNote.innerText = "*PLEASE ENTER CEILING & WALL REFLECTANCE ON 2ND PAGE";
+        kStatusNote.style.color = "red";
+        toggleInterpolationUI(false);
+        return;
+    }
+
+    let matchedRow = ufTable.find(row => row.ceiling === ceilRef && row.wall === wallRef);
+    
+    if (!matchedRow) {
+        kStatusNote.innerText = "*REFLECTANCE NOT FOUND IN TABLE";
+        kStatusNote.style.color = "red";
+        toggleInterpolationUI(false);
+        return;
+    }
+
+    let ufValue = null;
+
+    if (matchedRow.values[kRounded] !== undefined) {
+        ufValue = matchedRow.values[kRounded];
+        kStatusNote.innerText = "*ROOM INDEX IS IN THE TABLE";
+        kStatusNote.style.color = "green";
+        toggleInterpolationUI(false);
+        ufFinalOutput.value = ufValue.toFixed(4);
+        lastSummaryMeta.x1 = kRounded;
+        lastSummaryMeta.x2 = kRounded;
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else if (kRounded < standardIndices[0]) {
+        ufValue = matchedRow.values[standardIndices[0]];
+        kStatusNote.innerText = "*BELOW TABLE RANGE (USING MINIMUM TABLE VALUE AT K = 0.75)";
+        kStatusNote.style.color = "orange";
+        toggleInterpolationUI(false);
+        ufFinalOutput.value = ufValue.toFixed(4);
+        lastSummaryMeta.x1 = standardIndices[0];
+        lastSummaryMeta.x2 = standardIndices[0];
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else if (kRounded > standardIndices[standardIndices.length - 1]) {
+        ufValue = matchedRow.values[standardIndices[standardIndices.length - 1]];
+        kStatusNote.innerText = "*ABOVE TABLE RANGE (USING MAXIMUM TABLE VALUE AT K = 5.0)";
+        kStatusNote.style.color = "orange";
+        toggleInterpolationUI(false);
+        ufFinalOutput.value = ufValue.toFixed(4);
+        const lastIdx = standardIndices[standardIndices.length - 1];
+        lastSummaryMeta.x1 = lastIdx;
+        lastSummaryMeta.x2 = lastIdx;
+        lastSummaryMeta.y1 = ufValue;
+        lastSummaryMeta.y2 = ufValue;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    } else {
+        kStatusNote.innerText = "*ROOM INDEX IS NOT IN TABLE (INTERPOLATING)";
+        kStatusNote.style.color = "red";
+        toggleInterpolationUI(true);
+
+        let x1 = standardIndices[0];
+        let x2 = standardIndices[1];
+
+        for (let i = 0; i < standardIndices.length - 1; i++) {
+            if (kRounded >= standardIndices[i] && kRounded <= standardIndices[i + 1]) {
+                x1 = standardIndices[i];
+                x2 = standardIndices[i + 1];
+                break;
+            }
+        }
+
+        const y1 = matchedRow.values[x1];
+        const y2 = matchedRow.values[x2];
+
+        if (document.getElementById('val-x1')) document.getElementById('val-x1').innerHTML = `<strong>${x1}</strong>`;
+        if (document.getElementById('val-x2')) document.getElementById('val-x2').innerHTML = `<strong>${x2}</strong>`;
+        if (document.getElementById('val-y1')) document.getElementById('val-y1').innerHTML = `<strong>${y1}</strong>`;
+        if (document.getElementById('val-y2')) document.getElementById('val-y2').innerHTML = `<strong>${y2}</strong>`;
+
+        ufValue = y1 + ((kRounded - x1) / (x2 - x1)) * (y2 - y1);
+
+        if (interpolationCalcOutput) interpolationCalcOutput.value = ufValue.toFixed(4);
+        ufFinalOutput.value = ufValue.toFixed(4);
+
+        lastSummaryMeta.x1 = x1;
+        lastSummaryMeta.x2 = x2;
+        lastSummaryMeta.y1 = y1;
+        lastSummaryMeta.y2 = y2;
+        lastSummaryMeta.ufInterp = ufValue.toFixed(4);
+        lastSummaryMeta.ufFinal = ufValue.toFixed(4);
+    }
 }
 
 function renderSummaryFromData(data) {
@@ -396,6 +532,16 @@ function renderSummaryFromData(data) {
     document.getElementById('sum-w').textContent = data.wDisplay || '-';
     document.getElementById('sum-h').textContent = data.hDisplay || '-';
     document.getElementById('sum-work-h').textContent = data.workHDisplay || '-';
+
+    const hmEl = document.getElementById('sum-hm');
+    const hmRowEl = document.getElementById('sum-hm-row');
+    if (hmEl) {
+        hmEl.textContent = data.hmDisplay || '0.0m';
+    }
+    if (hmRowEl) {
+        hmRowEl.style.display = '';
+    }
+
     document.getElementById('sum-area').textContent = data.areaDisplay || '-';
 
     document.getElementById('sum-rho-ceil').textContent = data.rhoCeil ?? '-';
@@ -425,9 +571,21 @@ function renderSummaryFromData(data) {
     document.getElementById('sum-n-exact').textContent = data.nExact ?? '-';
     document.getElementById('sum-n-final').textContent = data.nFinalLabel || '-';
 
-    document.getElementById('sum-upd-num').textContent = data.updNum || '-';
+        document.getElementById('sum-upd-num').textContent = data.updNum || '-';
     document.getElementById('sum-upd-den').textContent = data.updDen || '-';
     document.getElementById('sum-upd-val').textContent = data.updVal || '-';
+
+    const updOrBlock = document.getElementById('sum-upd-or-block');
+    if (updOrBlock) {
+        if (data.hasUpdRange) {
+            updOrBlock.style.display = 'inline-flex';
+            document.getElementById('sum-upd-num-2').textContent = data.updNum2 || '-';
+            document.getElementById('sum-upd-den-2').textContent = data.updDen2 || '-';
+            document.getElementById('sum-upd-val-2').textContent = data.updVal2 || '-';
+        } else {
+            updOrBlock.style.display = 'none';
+        }
+    }
 }
 
 function populateSummarySheet() {
@@ -437,8 +595,20 @@ function populateSummarySheet() {
     const L = parseFloat(lengthInput.value) || 0;
     const W = parseFloat(widthInput.value) || 0;
     const H = parseFloat(heightInput.value) || 0;
-    const workH = parseFloat(workHeightInput.value) || 0;
+    const rawWorkH = workHeightInput ? workHeightInput.value.trim() : '';
+    const hasWorkH = rawWorkH !== '' && !isNaN(parseFloat(rawWorkH));
+    const workH = hasWorkH ? parseFloat(rawWorkH) : 0;
     const A = parseFloat(areaOutput.value) || (L * W);
+
+    let hmDisplay = '0.0m';
+    let hmForDen = H;
+    if (hasWorkH) {
+        const computedHm = H - workH;
+        hmDisplay = `${computedHm.toFixed(2)}m`;
+        if (computedHm > 0) {
+            hmForDen = computedHm.toFixed(2);
+        }
+    }
 
     const ceilRef = parseFloat(document.getElementById('ceiling-ref').value);
     const wallRef = parseFloat(document.getElementById('wall-ref').value);
@@ -454,21 +624,37 @@ function populateSummarySheet() {
     const uf = parseFloat(ufFinalOutput.value) || 0;
 
     const kNum = (L * W).toFixed(2);
-    const kDen = `${H}(${L}+${W})`;
+    const kDen = `${hmForDen}(${L}+${W})`;
     const ufFinalStr = uf > 0 ? uf.toFixed(4) : lastSummaryMeta.ufFinal;
     const nNum = `${E}lux × ${A.toFixed(2)}m^2`;
     const nDen = `${n}×${phi}×${eta}×${ufFinalStr}`;
-    const nFinalLabel = `${lastSummaryMeta.nRounded} ${lampName}`;
-    const totalWattage = (P * lastSummaryMeta.nRounded).toFixed(2);
-    const updNum = `(${P}W)(${lastSummaryMeta.nRounded}) = ${totalWattage}W`;
-    const updDen = `${A.toFixed(2)}m^2`;
-    const updVal = `${lastSummaryMeta.updActual}W/m^2`;
+    const nExactNum = parseFloat(lastSummaryMeta.nExact) || 0;
+    const nLow = Math.floor(nExactNum);
+    const nHigh = Math.ceil(nExactNum);
+    const nFinalLabel = nLow === nHigh
+        ? `${nHigh} (${lampName})`
+        : `${nLow} or ${nHigh} (${lampName})`;
+
+
+    const aDisplay = Number.isInteger(A) ? `${A}m^2` : `${A.toFixed(2)}m^2`;
+    const updLow = A > 0 ? ((P * nLow) / A).toFixed(3) : '0.000';
+    const updHigh = A > 0 ? ((P * nHigh) / A).toFixed(3) : '0.000';
+
+    const hasUpdRange = nLow !== nHigh;
+    const updNum = `(${P}W)(${hasUpdRange ? nLow : nHigh})`;
+    const updDen = aDisplay;
+    const updVal = `${hasUpdRange ? updLow : updHigh}W/m^2`;
+
+    const updNum2 = `(${P}W)(${nHigh})`;
+    const updDen2 = aDisplay;
+    const updVal2 = `${updHigh}W/m^2`;
 
     currentSummarySnapshot = {
         lDisplay: `${L}m`,
         wDisplay: `${W}m`,
         hDisplay: `${H}m`,
         workHDisplay: `${workH}m`,
+        hmDisplay: hmDisplay,
         areaDisplay: `${A.toFixed(2)}m^2`,
         rhoCeil: isNaN(ceilRef) ? '-' : ceilRef,
         rhoWall: isNaN(wallRef) ? '-' : wallRef,
@@ -492,14 +678,19 @@ function populateSummarySheet() {
         nExact: lastSummaryMeta.nExact,
         nRounded: lastSummaryMeta.nRounded,
         nFinalLabel: nFinalLabel,
+        hasUpdRange: hasUpdRange,
         updNum: updNum,
         updDen: updDen,
         updVal: updVal,
+        updNum2: updNum2,
+        updDen2: updDen2,
+        updVal2: updVal2,
         updActual: lastSummaryMeta.updActual
     };
 
     renderSummaryFromData(currentSummarySnapshot);
 }
+
 
 function completeCalculation() {
     openSummaryModal();
